@@ -1,21 +1,34 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 
-const FILTERS = ["all", "active", "completed"];
-const PROJECTS = [
-  { name: "Personal", color: "#b7a6d8", count: 3 },
-  { name: "Work", color: "#f2c96c", count: 2 },
-  { name: "Appointments", color: "#72a9bd", count: 4 },
+const DEFAULT_LISTS = [
+  { name: "Personal", color: "#b7a6d8" },
+  { name: "Work", color: "#f2c96c" },
+  { name: "Appointments", color: "#72a9bd" },
 ];
 
 function App() {
   const [tasks, setTasks] = useState([]);
   const [taskText, setTaskText] = useState("");
   const [filter, setFilter] = useState("all");
+  const [listFilter, setListFilter] = useState(null);
   const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [status, setStatus] = useState({ message: "Loading tasks..." });
   const [tagText, setTagText] = useState("");
   const [subtaskText, setSubtaskText] = useState("");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [compactRows, setCompactRows] = useState(false);
+  const [isAddingList, setIsAddingList] = useState(false);
+  const [newListText, setNewListText] = useState("");
+  const [customLists, setCustomLists] = useState(() => {
+    try {
+      const savedLists = JSON.parse(localStorage.getItem("salon-todo-lists"));
+      return Array.isArray(savedLists) ? savedLists : [];
+    } catch {
+      return [];
+    }
+  });
 
   function reportError(message, error) {
     console.error(message, error);
@@ -48,12 +61,27 @@ function App() {
   }, []);
 
   const visibleTasks = useMemo(() => {
-    if (filter === "active") return tasks.filter((task) => !task.completed);
-    if (filter === "completed") return tasks.filter((task) => task.completed);
-    return tasks;
-  }, [filter, tasks]);
+    let result = tasks;
+    if (listFilter) {
+      result = result.filter((task) => task.list_name === listFilter);
+    }
+    if (filter === "active") {
+      result = result.filter((task) => !task.completed);
+    }
+    if (filter === "completed") {
+      result = result.filter((task) => task.completed);
+    }
+    return result;
+  }, [filter, listFilter, tasks]);
 
   const selectedTask = tasks.find((task) => task.id === selectedTaskId);
+  const lists = [...DEFAULT_LISTS, ...customLists];
+  const listCounts = Object.fromEntries(
+    lists.map((list) => [
+      list.name,
+      tasks.filter((task) => task.list_name === list.name).length,
+    ])
+  );
   const completedCount = tasks.filter((task) => task.completed).length;
   const progress =
     tasks.length === 0
@@ -84,6 +112,7 @@ function App() {
   }
 
   async function updateTask(taskId, updates) {
+    const previousTasks = tasks;
     setTasks((currentTasks) =>
       currentTasks.map((task) =>
         task.id === taskId ? { ...task, ...updates } : task
@@ -97,6 +126,7 @@ function App() {
 
     if (error) {
       reportError("Could not update task.", error);
+      setTasks(previousTasks);
     }
   }
 
@@ -179,6 +209,29 @@ function App() {
     });
   }
 
+  function selectView(nextFilter) {
+    setFilter(nextFilter);
+    setListFilter(null);
+  }
+
+  function selectList(listName) {
+    setListFilter(listName);
+    setFilter("all");
+  }
+
+  function addList(event) {
+    event.preventDefault();
+    const name = newListText.trim();
+    if (!name || lists.some((list) => list.name === name)) return;
+
+    const updatedLists = [...customLists, { name, color: "#91b998" }];
+    setCustomLists(updatedLists);
+    localStorage.setItem("salon-todo-lists", JSON.stringify(updatedLists));
+    setNewListText("");
+    setIsAddingList(false);
+    selectList(name);
+  }
+
   const date = new Intl.DateTimeFormat("en", {
     weekday: "short",
     month: "short",
@@ -186,20 +239,26 @@ function App() {
   }).format(new Date());
 
   return (
-    <div className="dashboard">
+    <div
+      className={`dashboard${sidebarCollapsed ? " sidebar-collapsed" : ""}${compactRows ? " compact-rows" : ""}`}
+    >
       <aside className="sidebar">
         <div className="sidebar-heading">
           <h2>Menu</h2>
-          <button type="button" aria-label="Close menu">
-            ☰
+          <button
+            type="button"
+            aria-label={sidebarCollapsed ? "Open menu" : "Close menu"}
+            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          >
+            {sidebarCollapsed ? "›" : "☰"}
           </button>
         </div>
 
         <nav aria-label="Task views">
           <button
-            className={`nav-item${filter === "all" ? " is-active" : ""}`}
+            className={`nav-item${filter === "all" && !listFilter ? " is-active" : ""}`}
             type="button"
-            onClick={() => setFilter("all")}
+            onClick={() => selectView("all")}
           >
             <span>☀</span>
             <span>Today</span>
@@ -208,7 +267,7 @@ function App() {
           <button
             className={`nav-item${filter === "active" ? " is-active" : ""}`}
             type="button"
-            onClick={() => setFilter("active")}
+            onClick={() => selectView("active")}
           >
             <span>▱</span>
             <span>Active</span>
@@ -217,7 +276,7 @@ function App() {
           <button
             className={`nav-item${filter === "completed" ? " is-active" : ""}`}
             type="button"
-            onClick={() => setFilter("completed")}
+            onClick={() => selectView("completed")}
           >
             <span>✓</span>
             <span>Completed</span>
@@ -227,22 +286,53 @@ function App() {
 
         <div className="sidebar-section">
           <p>Lists</p>
-          {PROJECTS.map((project) => (
-            <button className="nav-item" type="button" key={project.name}>
+          {lists.map((project) => (
+            <button
+              className={`nav-item${listFilter === project.name ? " is-active" : ""}`}
+              type="button"
+              key={project.name}
+              onClick={() => selectList(project.name)}
+            >
               <i style={{ background: project.color }} />
               <span>{project.name}</span>
-              <b>{project.count}</b>
+              <b>{listCounts[project.name] || 0}</b>
             </button>
           ))}
-          <button className="nav-item" type="button">
+          <button
+            className="nav-item"
+            type="button"
+            onClick={() => setIsAddingList(true)}
+          >
             <span>＋</span>
             <span>Add list</span>
           </button>
+          {isAddingList && (
+            <form className="new-list-form" onSubmit={addList}>
+              <input
+                autoFocus
+                aria-label="New list name"
+                placeholder="List name"
+                value={newListText}
+                onChange={(event) => setNewListText(event.target.value)}
+              />
+            </form>
+          )}
         </div>
 
         <div className="sidebar-footer">
-          <button type="button">⚙ Settings</button>
-          <button type="button">↗ Sign out</button>
+          <button type="button" onClick={() => setShowSettings((show) => !show)}>
+            ⚙ <span>Settings</span>
+          </button>
+          {showSettings && (
+            <label className="setting-row">
+              <input
+                type="checkbox"
+                checked={compactRows}
+                onChange={(event) => setCompactRows(event.target.checked)}
+              />
+              <span>Compact task rows</span>
+            </label>
+          )}
         </div>
       </aside>
 
@@ -250,9 +340,9 @@ function App() {
         <header className="panel-header">
           <div>
             <p>{date}</p>
-            <h1>Today</h1>
+            <h1>{listFilter || "Today"}</h1>
           </div>
-          <span className="task-count">{tasks.length}</span>
+          <span className="task-count">{visibleTasks.length}</span>
         </header>
 
         {status.message && (
@@ -354,7 +444,11 @@ function App() {
           <>
             <div className="details-heading">
               <p>Task</p>
-              <button type="button" aria-label="Close task details">
+              <button
+                type="button"
+                aria-label="Close task details"
+                onClick={() => setSelectedTaskId(null)}
+              >
                 ×
               </button>
             </div>
@@ -390,7 +484,7 @@ function App() {
                   })
                 }
               >
-                {PROJECTS.map((project) => (
+                {lists.map((project) => (
                   <option key={project.name}>{project.name}</option>
                 ))}
               </select>

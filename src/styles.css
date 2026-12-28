@@ -43,6 +43,42 @@ button {
   background: var(--panel);
 }
 
+.dashboard.sidebar-collapsed {
+  grid-template-columns: 72px minmax(430px, 1fr) 330px;
+}
+
+.sidebar-collapsed .sidebar {
+  padding-inline: 12px;
+}
+
+.sidebar-collapsed .sidebar-heading {
+  justify-content: center;
+}
+
+.sidebar-collapsed .sidebar-heading h2,
+.sidebar-collapsed .nav-item span:nth-child(2),
+.sidebar-collapsed .nav-item b,
+.sidebar-collapsed .sidebar-section > p,
+.sidebar-collapsed .sidebar-footer span,
+.sidebar-collapsed .setting-row,
+.sidebar-collapsed .new-list-form {
+  display: none;
+}
+
+.sidebar-collapsed .nav-item {
+  display: flex;
+  justify-content: center;
+  padding-inline: 8px;
+}
+
+.sidebar-collapsed .nav-item i {
+  margin: 0;
+}
+
+.sidebar-collapsed .sidebar-footer button {
+  text-align: center;
+}
+
 .sidebar,
 .task-panel,
 .details-panel {
@@ -146,6 +182,33 @@ button {
   color: var(--muted);
   font-size: 0.78rem;
   text-align: left;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.setting-row input {
+  accent-color: var(--blue);
+}
+
+.new-list-form {
+  padding: 4px 10px;
+}
+
+.new-list-form input {
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  outline: 0;
+  background: #fff;
+  font-size: 0.75rem;
 }
 
 .task-panel {
@@ -266,6 +329,10 @@ button {
   border: 1px solid transparent;
   border-radius: 9px;
   transition: background 140ms ease, border-color 140ms ease;
+}
+
+.compact-rows .task-row {
+  padding-block: 7px;
 }
 
 .task-row:hover,

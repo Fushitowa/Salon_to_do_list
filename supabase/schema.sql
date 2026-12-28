@@ -19,6 +19,9 @@ alter table public.tasks
 
 alter table public.tasks enable row level security;
 
+grant usage on schema public to anon;
+grant select, insert, update, delete on table public.tasks to anon;
+
 drop policy if exists "Public can read tasks" on public.tasks;
 create policy "Public can read tasks"
   on public.tasks
