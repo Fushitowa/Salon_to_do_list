@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -11,70 +11,9 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <main class="app-shell">
-      <header class="app-header">
-        <div>
-          <p class="eyebrow">Salon planner</p>
-          <h1>Today's tasks</h1>
-        </div>
-        <div class="date-pill" id="date-pill" aria-label="Today's date"></div>
-      </header>
-
-      <section class="progress-card" aria-label="Task progress">
-        <div class="progress-copy">
-          <span id="progress-label">0 of 0 tasks complete</span>
-          <strong id="progress-percent">0%</strong>
-        </div>
-        <div class="progress-track" aria-hidden="true">
-          <div class="progress-fill" id="progress-fill"></div>
-        </div>
-      </section>
-
-      <div class="status-banner" id="status-banner" role="status" aria-live="polite">
-        Loading tasks...
-      </div>
-
-      <form class="task-form" id="task-form">
-        <label class="sr-only" for="task-input">Add a task</label>
-        <input
-          id="task-input"
-          name="task"
-          type="text"
-          maxlength="120"
-          placeholder="Add a task..."
-          autocomplete="off"
-          required
-        />
-        <button type="submit" aria-label="Add task">
-          <span aria-hidden="true">+</span>
-          <span>Add task</span>
-        </button>
-      </form>
-
-      <div class="toolbar">
-        <div class="filters" aria-label="Filter tasks">
-          <button class="filter is-active" type="button" data-filter="all">All</button>
-          <button class="filter" type="button" data-filter="active">Active</button>
-          <button class="filter" type="button" data-filter="completed">Completed</button>
-        </div>
-        <button class="clear-button" id="clear-completed" type="button">
-          Clear completed
-        </button>
-      </div>
-
-      <section class="task-list" id="task-list" aria-live="polite"></section>
-
-      <div class="empty-state" id="empty-state">
-        <div class="empty-icon" aria-hidden="true">✓</div>
-        <h2>No tasks here</h2>
-        <p id="empty-message">Add a task above to get started.</p>
-      </div>
-    </main>
-
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="script.js"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
