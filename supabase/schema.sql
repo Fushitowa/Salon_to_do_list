@@ -50,3 +50,5 @@ create policy "Public can delete tasks"
   for delete
   to anon
   using (true);
+
+notify pgrst, 'reload schema';

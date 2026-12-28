@@ -6,6 +6,47 @@ const DEFAULT_LISTS = [
   { name: "Work", color: "#f2c96c" },
   { name: "Appointments", color: "#72a9bd" },
 ];
+const DETAIL_FIELDS = [
+  "description",
+  "list_name",
+  "due_date",
+  "tags",
+  "subtasks",
+];
+
+function isMissingColumnError(error) {
+  return (
+    error?.code === "PGRST204" ||
+    error?.message?.toLowerCase().includes("does not exist")
+  );
+}
+
+function loadLocalDetails() {
+  try {
+    const details = JSON.parse(localStorage.getItem("salon-todo-details"));
+    return details && typeof details === "object" ? details : {};
+  } catch (error) {
+    console.warn("Could not load local task details.", error);
+    return {};
+  }
+}
+
+function saveLocalDetails(details) {
+  localStorage.setItem("salon-todo-details", JSON.stringify(details));
+}
+
+function mergeLocalDetails(tasks) {
+  const localDetails = loadLocalDetails();
+  return tasks.map((task) => ({
+    description: "",
+    list_name: "Personal",
+    due_date: null,
+    tags: [],
+    subtasks: [],
+    ...task,
+    ...localDetails[task.id],
+  }));
+}
 
 function App() {
   const [tasks, setTasks] = useState([]);
@@ -29,6 +70,7 @@ function App() {
       return [];
     }
   });
+  const [schemaReady, setSchemaReady] = useState(true);
 
   function reportError(message, error) {
     console.error(message, error);
@@ -40,20 +82,29 @@ function App() {
 
   useEffect(() => {
     async function loadTasks() {
-      const { data, error } = await supabase
+      let result = await supabase
         .from("tasks")
         .select(
           "id,text,completed,description,list_name,due_date,tags,subtasks"
         )
         .order("created_at", { ascending: false });
 
-      if (error) {
-        reportError("Could not load tasks.", error);
+      if (isMissingColumnError(result.error)) {
+        setSchemaReady(false);
+        result = await supabase
+          .from("tasks")
+          .select("id,text,completed")
+          .order("created_at", { ascending: false });
+      }
+
+      if (result.error) {
+        reportError("Could not load tasks.", result.error);
         return;
       }
 
-      setTasks(data);
-      setSelectedTaskId(data[0]?.id ?? null);
+      const loadedTasks = mergeLocalDetails(result.data);
+      setTasks(loadedTasks);
+      setSelectedTaskId(loadedTasks[0]?.id ?? null);
       setStatus({ message: "" });
     }
 
@@ -93,7 +144,7 @@ function App() {
     const text = taskText.trim();
     if (!text) return;
 
-    const { data, error } = await supabase
+    let result = await supabase
       .from("tasks")
       .insert({ text })
       .select(
@@ -101,23 +152,49 @@ function App() {
       )
       .single();
 
-    if (error) {
-      reportError("Could not add task.", error);
+    if (isMissingColumnError(result.error)) {
+      setSchemaReady(false);
+      result = await supabase
+        .from("tasks")
+        .insert({ text })
+        .select("id,text,completed")
+        .single();
+    }
+
+    if (result.error) {
+      reportError("Could not add task.", result.error);
       return;
     }
 
-    setTasks((currentTasks) => [data, ...currentTasks]);
-    setSelectedTaskId(data.id);
+    const [newTask] = mergeLocalDetails([result.data]);
+    setTasks((currentTasks) => [newTask, ...currentTasks]);
+    setSelectedTaskId(newTask.id);
     setTaskText("");
   }
 
   async function updateTask(taskId, updates) {
     const previousTasks = tasks;
+    const hasDetailUpdate = Object.keys(updates).some((key) =>
+      DETAIL_FIELDS.includes(key)
+    );
+
     setTasks((currentTasks) =>
       currentTasks.map((task) =>
         task.id === taskId ? { ...task, ...updates } : task
       )
     );
+
+    if (!schemaReady && hasDetailUpdate) {
+      const localDetails = loadLocalDetails();
+      saveLocalDetails({
+        ...localDetails,
+        [taskId]: {
+          ...localDetails[taskId],
+          ...updates,
+        },
+      });
+      return;
+    }
 
     const { error } = await supabase
       .from("tasks")
@@ -125,6 +202,18 @@ function App() {
       .eq("id", taskId);
 
     if (error) {
+      if (isMissingColumnError(error) && hasDetailUpdate) {
+        setSchemaReady(false);
+        const localDetails = loadLocalDetails();
+        saveLocalDetails({
+          ...localDetails,
+          [taskId]: {
+            ...localDetails[taskId],
+            ...updates,
+          },
+        });
+        return;
+      }
       reportError("Could not update task.", error);
       setTasks(previousTasks);
     }
